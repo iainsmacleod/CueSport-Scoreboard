@@ -3587,3 +3587,20 @@ label.switch.toggle-disabled {
 .gsi-btn-label {
 	white-space: nowrap;
 }
+
+.table-tracking-modal {
+	max-width: 720px;
+}
+
+#tableTrackingCanvas {
+	display: block;
+	width: 100%;
+	height: auto;
+	background: #111;
+	cursor: crosshair;
+	touch-action: none;
+}
+
+#tableTrackingFields {
+	margin-bottom: 12px;
+}

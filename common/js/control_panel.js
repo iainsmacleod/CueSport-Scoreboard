@@ -545,6 +545,7 @@ function clearRackBreakerState(clearLastKnown) {
     if (clearLastKnown) {
         setStorageItem("lastRackBreakerSlot", "");
     }
+    notifyTableTracking();
 }
 
 /** True when a rack/frame is visibly in progress (not a fresh rack awaiting breaker). */
@@ -871,6 +872,7 @@ function selectRackBreaker(slot) {
     if (window.streamSharing && typeof window.streamSharing.sendUpdate === 'function') {
         window.streamSharing.sendUpdate();
     }
+    notifyTableTracking();
 }
 
 /**
@@ -4803,6 +4805,7 @@ function useBallTracker() {
         if (window.PlayerStats && typeof window.PlayerStats.syncOverlayStatsControlsAvailability === 'function') {
             window.PlayerStats.syncOverlayStatsControlsAvailability();
         }
+        notifyTableTracking();
         return;
     }
     const player1Enabled = getStorageItem("usePlayer1") === "yes";
@@ -4841,6 +4844,13 @@ function useBallTracker() {
     updateScoringUndoButton();
     if (window.PlayerStats && typeof window.PlayerStats.syncOverlayStatsControlsAvailability === 'function') {
         window.PlayerStats.syncOverlayStatsControlsAvailability();
+    }
+    notifyTableTracking();
+}
+
+function notifyTableTracking() {
+    if (window.tableTracking && typeof window.tableTracking.sync === "function") {
+        window.tableTracking.sync();
     }
 }
 

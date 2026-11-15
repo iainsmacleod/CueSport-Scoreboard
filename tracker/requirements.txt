@@ -1,0 +1,5 @@
+opencv-python-headless>=4.8
+numpy>=1.24
+websockets>=12.0
+obsws-python>=1.7.0
+pytest>=7.0

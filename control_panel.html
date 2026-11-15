@@ -37,6 +37,7 @@ for more information about Salotto please visit https://salotto.app
     <script src="./common/js/stream_sharing.js?v=8.6.5"></script>
     <script src="./common/js/player_stats.js?v=8.6.5"></script>
     <script src="./common/js/control_panel.js?v=8.6.5"></script>
+    <script src="./common/js/table_tracking.js?v=8.6.5-4"></script>
     <script src="./common/js/cloud_commands.js?v=8.6.5"></script>
     <script src="./common/js/cloud_auth.js?v=8.6.5"></script>
     <script src="./common/js/cloud_remote.js?v=8.6.5"></script>
@@ -757,6 +758,41 @@ for more information about Salotto please visit https://salotto.app
                 </div>
             </div>
 
+            <div class="section-header-with-controls" id="tableTrackingHeader">
+                <span id="tableTrackingLabel">Table tracking</span>
+                <div class="section-controls">
+                    <label class="switch toggle">
+                        <input type="checkbox" id="tableTrackingToggle" aria-label="Table tracking" onchange="tableTracking.onToggle(this.checked)" />
+                        <span class="slider_round"></span>
+                    </label>
+                </div>
+            </div>
+            <p class="stats-tab-help" id="tableTrackingHelp">
+                Watches the named OBS camera and asks before it scores. Run <code>python -m tracker</code> from the repo.
+                The helper listens on 127.0.0.1:8770. Tracking runs only while Ball Scoring is on, the breaker is chosen, and Ball Variant is World Balls.
+                Snooker, straight pool, bank, and one pocket stay manual.
+            </p>
+            <div class="column form-rows" id="tableTrackingFields">
+                <div class="form-row">
+                    <div class="field">
+                        <label for="tableTrackingSource">OBS camera input</label>
+                        <input type="text" id="tableTrackingSource" onchange="tableTracking.onSource(this.value)" placeholder="Source name in OBS" />
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="field">
+                        <label for="tableTrackingFps">Frames per second (1–15)</label>
+                        <input type="number" id="tableTrackingFps" min="1" max="15" value="5" onchange="tableTracking.onFps(this.value)" />
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="field">
+                        <button type="button" class="hover obs28 button" id="tableTrackingCalibrateBtn" onclick="tableTracking.calibrate()">Calibrate</button>
+                    </div>
+                </div>
+                <p class="stats-tab-help" id="tableTrackingStatus">Off</p>
+            </div>
+
             <!-- CueSport Cloud / Replay / Stream Promotion -->
             <!-- CueSport Cloud Section -->
             <div class="section-header-with-controls">
@@ -884,6 +920,45 @@ for more information about Salotto please visit https://salotto.app
                         <div class="modal-footer-buttons">
                             <button class="modal-save-btn hover obs28 button" onclick="saveWebSocketSettings()">Save</button>
                             <button class="modal-cancel-btn hover obs28 button" onclick="closeWebSocketSettingsModal()">Cancel</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tableTrackingCalibrateModal" class="modal">
+                <div class="modal-content table-tracking-modal">
+                    <div class="modal-header">
+                        <h2>Calibrate the table</h2>
+                        <span class="modal-close" onclick="tableTracking.closeCalibrate()">&times;</span>
+                    </div>
+                    <div class="modal-body">
+                        <p class="stats-hint" id="tableTrackingCalibrateHint">Click the cloth corners: far-left, far-right, near-right, near-left. Then drag the pockets if they need to move.</p>
+                        <canvas id="tableTrackingCanvas" width="640" height="360"></canvas>
+                        <p class="stats-tab-help" id="tableTrackingCalibrateMessage"></p>
+                    </div>
+                    <div class="modal-footer">
+                        <div class="modal-footer-buttons">
+                            <button type="button" class="hover obs28 button" id="tableTrackingNewSnapshot" onclick="tableTracking.calibrate()">New snapshot</button>
+                            <button type="button" class="modal-save-btn hover obs28 button" id="tableTrackingSaveProfile" onclick="tableTracking.saveProfile()">Save</button>
+                            <button type="button" class="modal-cancel-btn hover obs28 button" onclick="tableTracking.closeCalibrate()">Cancel</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tableTrackingProposalModal" class="modal">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 id="tableTrackingProposalTitle">Table tracking</h2>
+                        <span class="modal-close" onclick="tableTracking.dismiss()">&times;</span>
+                    </div>
+                    <div class="modal-body">
+                        <p class="stats-hint" id="tableTrackingProposalText"></p>
+                    </div>
+                    <div class="modal-footer">
+                        <div class="modal-footer-buttons">
+                            <button type="button" class="modal-save-btn hover obs28 button" id="tableTrackingConfirmBtn" onclick="tableTracking.confirm()">Mark potted</button>
+                            <button type="button" class="modal-cancel-btn hover obs28 button" id="tableTrackingDismissBtn" onclick="tableTracking.dismiss()">Dismiss</button>
                         </div>
                     </div>
                 </div>
