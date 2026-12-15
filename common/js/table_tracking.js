@@ -190,7 +190,7 @@
     function onMessage(message) {
         if (message.type === "status") {
             if (message.state === "tracking") {
-                setStatus("Watching the table");
+                setStatus(message.detail || "Watching the table");
             } else if (message.state === "drift") {
                 setStatus(message.detail || "The table no longer lines up. Calibrate again.");
             } else if (message.state === "obs-error" || message.state === "no-frame") {
@@ -385,15 +385,33 @@
                 game: gameType()
             }));
             setStatus(message.message || "Calibrated");
-            closeCalibrate();
             lastConfigKey = "";
             pushConfig(true);
-            return;
         }
         var hint = byId("tableTrackingCalibrateHint");
         if (hint) {
-            hint.textContent = "Cancel closes this. Your corner clicks are still here.";
+            hint.textContent = message.ok
+                ? "Saved. The circles are the balls it sees. Close this when you are done."
+                : "No balls found. Move the corners onto the cloth and press Save again.";
         }
+        if (!message.jpeg) {
+            return;
+        }
+        var corners = calib.corners.map(copyPoint);
+        var pockets = calib.pockets.map(copyPoint);
+        var image = new Image();
+        image.onload = function () {
+            calib.image = image;
+            calib.corners = corners;
+            calib.pockets = pockets;
+            var canvas = byId("tableTrackingCanvas");
+            if (canvas) {
+                canvas.width = image.naturalWidth || image.width;
+                canvas.height = image.naturalHeight || image.height;
+            }
+            drawCalib();
+        };
+        image.src = "data:image/jpeg;base64," + message.jpeg;
     }
 
     function closeCalibrate() {

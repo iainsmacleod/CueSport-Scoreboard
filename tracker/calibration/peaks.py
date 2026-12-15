@@ -70,7 +70,7 @@ def find_peaks(mask: np.ndarray, radius: float | None = None, limit: int = 22) -
         return [], 0.0
     cleaned = prepare_mask(mask)
     dist = cv2.distanceTransform(cleaned, cv2.DIST_L2, 5)
-    rough = _local_maxima(dist, 6.0)
+    rough = _local_maxima(dist, 4.0)
     if radius is None or radius <= 0:
         radius = _consensus_radius(rough)
         if radius <= 0:
@@ -78,7 +78,7 @@ def find_peaks(mask: np.ndarray, radius: float | None = None, limit: int = 22) -
     # A shaded ball's mask is smaller than a bright one's. Both are still one ball.
     # Neighbors sit about two radii apart, so the gap that counts as "the same ball"
     # has to stay under that.
-    low = radius * 0.55
+    low = radius * 0.45
     high = radius * 1.40
     sized = [peak for peak in rough if low <= peak["r"] <= high]
     kept = _suppress(sized, radius * 1.35)[:limit]
@@ -118,7 +118,7 @@ def _cloth_limits(warped: np.ndarray, cloth: dict, radius: float) -> tuple[float
         return None
     x0, x1 = (float(v) for v in np.percentile(xs, [1, 99]))
     y0, y1 = (float(v) for v in np.percentile(ys, [1, 99]))
-    pad = max(6.0, radius * 2.0)
+    pad = max(4.0, radius * 0.45)
     return x0 + pad, y0 + pad, x1 - pad, y1 - pad
 
 
@@ -131,14 +131,14 @@ def _off_cloth(x: float, y: float, limits: tuple[float, float, float, float] | N
 
 def _on_pocket_or_rail(x: float, y: float, width: int, height: int, radius: float) -> bool:
     """A ball rests on the cloth. The pockets and the cushion are the frame of that cloth."""
-    if min(x, y, width - 1.0 - x, height - 1.0 - y) < radius * 1.0:
+    if min(x, y, width - 1.0 - x, height - 1.0 - y) < radius * 0.45:
         return True
     reach = radius * 1.7
     return any(np.hypot(x - px, y - py) < reach for px, py in _pocket_points(width, height))
 
 
-def _is_shadow(warped: np.ndarray, x: float, y: float, radius: float) -> bool:
-    """Gray, and neither the white cue nor the black 8. That is the cue ball's shadow."""
+def _is_shadow(warped: np.ndarray, x: float, y: float, radius: float, cloth: dict) -> bool:
+    """The cue's shadow, or the pale wood rail. The cue ball is brighter. The 8 is darker."""
     reach = max(2, int(round(radius * 0.45)))
     x0, y0 = int(round(x)), int(round(y))
     patch = warped[max(0, y0 - reach):y0 + reach + 1, max(0, x0 - reach):x0 + reach + 1]
@@ -147,7 +147,91 @@ def _is_shadow(warped: np.ndarray, x: float, y: float, radius: float) -> bool:
     hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
     saturation = float(np.median(hsv[:, :, 1]))
     value = float(np.median(hsv[:, :, 2]))
-    return saturation < 55 and 45 < value < 165
+    color = np.array([cloth["b"], cloth["g"], cloth["r"]], dtype=np.float32)
+    core = float(np.median(np.linalg.norm(patch.astype(np.float32) - color, axis=2)))
+    if saturation >= 48 or value >= 175:
+        return False
+    if value <= 40 and core >= 75:
+        return False
+    if core < 55:
+        return True
+    # A darker shadow is still soft. The 8 is darker than that and has a harder edge.
+    return saturation < 32 and value < 150 and _edge_strength(warped, x, y, radius) < 40
+
+
+def _edge_strength(warped: np.ndarray, x: float, y: float, radius: float) -> float:
+    """How sharp the rim is. A ball steps. A shadow fades."""
+    pad = int(round(radius * 1.4)) + 2
+    x0, y0 = int(round(x)), int(round(y))
+    patch = warped[max(0, y0 - pad):y0 + pad + 1, max(0, x0 - pad):x0 + pad + 1]
+    if patch.size == 0:
+        return 0.0
+    gray = cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY)
+    mag = cv2.magnitude(
+        cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3),
+        cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3),
+    )
+    cy, cx = y0 - max(0, y0 - pad), x0 - max(0, x0 - pad)
+    yy, xx = np.ogrid[:mag.shape[0], :mag.shape[1]]
+    rr = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2)
+    ring = np.abs(rr - radius) <= 1.6
+    if int(ring.sum()) < 5:
+        return 0.0
+    return float(np.percentile(mag[ring], 75))
+
+
+def _erase_strokes(mask: np.ndarray, radius: float) -> np.ndarray:
+    """The triangle rack is a thin rail. A ball is round and at least a ball wide."""
+    contours, _hierarchy = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    erased = mask.copy()
+    for contour in contours:
+        if len(contour) < 5:
+            continue
+        _center, size, _angle = cv2.minAreaRect(contour)
+        minor, major = sorted((float(size[0]), float(size[1])))
+        if major < radius * 1.6 or minor <= 0:
+            continue
+        if major / minor >= 2.4 and minor < radius * 1.2:
+            cv2.drawContours(erased, [contour], -1, 0, -1)
+    return erased
+
+
+def _ring_median(dist: np.ndarray, x: float, y: float, radius: float) -> float:
+    height, width = dist.shape[:2]
+    angles = np.linspace(0, 2 * np.pi, 36, endpoint=False)
+    xs = np.clip(np.rint(x + np.cos(angles) * radius).astype(int), 0, width - 1)
+    ys = np.clip(np.rint(y + np.sin(angles) * radius).astype(int), 0, height - 1)
+    return float(np.median(dist[ys, xs]))
+
+
+def _visible_radius(dist: np.ndarray, peaks: list[dict], guess: float) -> float:
+    """The mask core is the bright middle. The ball ends where the cloth starts."""
+    found: list[float] = []
+    for peak in peaks:
+        last = None
+        reached_cloth = False
+        for radius in np.linspace(max(3.0, guess * 0.45), guess * 2.3, 18):
+            if _ring_median(dist, peak["x"], peak["y"], float(radius)) > 30:
+                last = float(radius)
+            else:
+                reached_cloth = True
+                break
+        if reached_cloth and last is not None:
+            found.append(last)
+    if not found:
+        return float(guess)
+    found.sort()
+    return float(np.median(found[len(found) // 2 :]))
+
+
+def _core_filled(mask: np.ndarray, x: float, y: float, radius: float) -> bool:
+    """A ball covers its middle. A triangle rail only crosses the circle."""
+    reach = max(2, int(round(radius * 0.5)))
+    x0, y0 = int(round(x)), int(round(y))
+    patch = mask[max(0, y0 - reach):y0 + reach + 1, max(0, x0 - reach):x0 + reach + 1]
+    if patch.size == 0:
+        return False
+    return float(np.mean(patch > 0)) >= 0.5
 
 
 def _near_marked_pocket(x: float, y: float, pockets: np.ndarray | None, radius: float) -> bool:
@@ -188,6 +272,7 @@ def locate_balls(
         radius = _consensus_radius(interior) or guess
     if radius <= 0:
         return [], 0.0
+    mask = _erase_strokes(mask, radius)
     cloth_limits = _cloth_limits(warped, cloth, radius)
     band = max(3, int(round(radius * 1.0)))
     playing = mask.copy()
@@ -202,6 +287,9 @@ def locate_balls(
         return [], 0.0
     color = np.array([cloth["b"], cloth["g"], cloth["r"]], dtype=np.float32)
     dist = np.linalg.norm(warped.astype(np.float32) - color, axis=2)
+    radius = _visible_radius(dist, peaks, radius)
+    peaks = [{"x": peak["x"], "y": peak["y"], "r": float(radius)} for peak in peaks]
+    peaks = _suppress(peaks, radius * 1.35)
     # Luminance hides a green ball on gray felt. Distance from the cloth does not.
     gray = cv2.GaussianBlur(np.clip(dist, 0, 255).astype(np.uint8), (5, 5), 0)
     found = cv2.HoughCircles(
@@ -225,11 +313,13 @@ def locate_balls(
                 continue
             if any(np.hypot(x - peak["x"], y - peak["y"]) < radius * 1.35 for peak in peaks + extra):
                 continue
+            if not _core_filled(playing, float(x), float(y), radius):
+                continue
             core, ring = _core_against_ring(dist, float(x), float(y), radius)
             # Plain cloth, or a hole whose rim is the balls around it.
             if core < 28 or (core < 42 and core < ring * 0.5):
                 continue
-            if _is_shadow(warped, float(x), float(y), radius):
+            if _is_shadow(warped, float(x), float(y), radius, cloth):
                 continue
             extra.append({"x": float(x), "y": float(y), "r": float(radius)})
             if len(peaks) + len(extra) >= limit:
@@ -237,8 +327,113 @@ def locate_balls(
     kept = [
         peak
         for peak in peaks
-        if not _is_shadow(warped, peak["x"], peak["y"], radius)
+        if not _is_shadow(warped, peak["x"], peak["y"], radius, cloth)
         and not _off_cloth(peak["x"], peak["y"], cloth_limits)
         and not _near_marked_pocket(peak["x"], peak["y"], pockets, radius)
+        and _core_filled(playing, peak["x"], peak["y"], radius)
     ]
-    return (kept + extra)[:limit], float(radius)
+    kept = _dark_disks(warped, dist, cloth, kept, radius, limit, cloth_limits, pockets)
+    kept = _colored_disks(warped, dist, cloth, kept, radius, limit, cloth_limits, pockets)
+    return kept[:limit], float(radius)
+
+
+def _dark_disks(
+    warped: np.ndarray,
+    dist: np.ndarray,
+    cloth: dict,
+    peaks: list[dict],
+    radius: float,
+    limit: int,
+    cloth_limits: tuple[float, float, float, float] | None,
+    pockets: np.ndarray | None,
+) -> list[dict]:
+    """The 8 sits close to gray felt, so the normal mask keeps only a sliver of it.
+
+    A looser mask on the gray pixels fills that disk. A shadow fills less of it.
+    """
+    hsv = cv2.cvtColor(warped, cv2.COLOR_BGR2HSV)
+    loose = prepare_mask(((dist > 22) & (hsv[:, :, 1] < 45)).astype(np.uint8) * 255)
+    height, width = loose.shape[:2]
+    band = max(3, int(round(radius)))
+    loose[:band, :] = 0
+    loose[-band:, :] = 0
+    loose[:, :band] = 0
+    loose[:, -band:] = 0
+    for px, py in _pocket_points(width, height):
+        cv2.circle(loose, (int(round(px)), int(round(py))), int(round(radius * 1.7)), 0, -1)
+    found, _radius = find_peaks(loose, radius=radius, limit=limit)
+    if not found:
+        return peaks
+    reach = cv2.distanceTransform(loose, cv2.DIST_L2, 5)
+    floor = radius * 0.78
+    added: list[dict] = []
+    for peak in found:
+        x, y = int(round(peak["x"])), int(round(peak["y"]))
+        if y < 0 or x < 0 or y >= height or x >= width or reach[y, x] < floor:
+            continue
+        if _off_cloth(peak["x"], peak["y"], cloth_limits):
+            continue
+        if _on_pocket_or_rail(peak["x"], peak["y"], width, height, radius):
+            continue
+        if _near_marked_pocket(peak["x"], peak["y"], pockets, radius):
+            continue
+        if any(np.hypot(peak["x"] - other["x"], peak["y"] - other["y"]) < radius * 1.35 for other in peaks + added):
+            continue
+        if _is_shadow(warped, peak["x"], peak["y"], radius, cloth):
+            continue
+        added.append({"x": peak["x"], "y": peak["y"], "r": float(radius)})
+        if len(peaks) + len(added) >= limit:
+            break
+    return peaks + added
+
+
+def _colored_disks(
+    warped: np.ndarray,
+    dist: np.ndarray,
+    cloth: dict,
+    peaks: list[dict],
+    radius: float,
+    limit: int,
+    cloth_limits: tuple[float, float, float, float] | None,
+    pockets: np.ndarray | None,
+) -> list[dict]:
+    """A muted colored ball, such as the purple 4, can sit almost on the felt.
+
+    Its center is still saturated, so a mask of the colored pixels fills the
+    core even when the color distance never clears the cloth mask.
+    """
+    hsv = cv2.cvtColor(warped, cv2.COLOR_BGR2HSV)
+    loose = prepare_mask(((dist > 18) & (hsv[:, :, 1] >= 48)).astype(np.uint8) * 255)
+    height, width = loose.shape[:2]
+    band = max(3, int(round(radius)))
+    loose[:band, :] = 0
+    loose[-band:, :] = 0
+    loose[:, :band] = 0
+    loose[:, -band:] = 0
+    for px, py in _pocket_points(width, height):
+        cv2.circle(loose, (int(round(px)), int(round(py))), int(round(radius * 1.7)), 0, -1)
+    found, _radius = find_peaks(loose, radius=radius, limit=limit)
+    if not found:
+        return peaks
+    reach = cv2.distanceTransform(loose, cv2.DIST_L2, 5)
+    # The core is smaller than the ball, because the rim fades into the felt.
+    floor = radius * 0.50
+    added: list[dict] = []
+    for peak in found:
+        x, y = int(round(peak["x"])), int(round(peak["y"]))
+        if y < 0 or x < 0 or y >= height or x >= width or reach[y, x] < floor:
+            continue
+        if _off_cloth(peak["x"], peak["y"], cloth_limits):
+            continue
+        if _on_pocket_or_rail(peak["x"], peak["y"], width, height, radius):
+            continue
+        if _near_marked_pocket(peak["x"], peak["y"], pockets, radius):
+            continue
+        if any(np.hypot(peak["x"] - other["x"], peak["y"] - other["y"]) < radius * 1.35 for other in peaks + added):
+            continue
+        if _is_shadow(warped, peak["x"], peak["y"], radius, cloth):
+            continue
+        added.append({"x": peak["x"], "y": peak["y"], "r": float(radius)})
+        if len(peaks) + len(added) >= limit:
+            break
+    return peaks + added

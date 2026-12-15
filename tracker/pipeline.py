@@ -63,6 +63,7 @@ class Pipeline:
             "proposals": events,
             "drift": False,
             "balls": sorted(visible),
+            "seen": len(blobs),
             "cue": any(track.get("kind") == "cue" for track in tracks),
             "occluded": occluded,
         }

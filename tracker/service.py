@@ -27,10 +27,22 @@ def _encode_jpeg(frame: np.ndarray) -> str:
 
 
 def _draw_peaks(frame: np.ndarray, corners: list[dict], peaks: list[dict]) -> np.ndarray:
-    warped, _matrix = warp_table(frame, corners)
-    for peak in peaks:
-        cv2.circle(warped, (int(peak["x"]), int(peak["y"])), int(peak["r"]), (0, 0, 255), 2)
-    return warped
+    """Circles on the camera photo, so the corner marks stay where they were clicked."""
+    if not peaks or len(corners) != 4:
+        return frame
+    _warped, matrix = warp_table(frame, corners)
+    inverse = np.linalg.inv(matrix)
+    out = frame.copy()
+    points = np.float32([[peak["x"], peak["y"]] for peak in peaks]).reshape(-1, 1, 2)
+    mapped = cv2.perspectiveTransform(points, inverse).reshape(-1, 2)
+    for peak, (x, y) in zip(peaks, mapped):
+        edge = cv2.perspectiveTransform(
+            np.float32([[[peak["x"] + float(peak["r"]), peak["y"]]]]),
+            inverse,
+        ).reshape(-1, 2)[0]
+        radius = max(4, int(round(float(np.hypot(edge[0] - x, edge[1] - y)))))
+        cv2.circle(out, (int(round(float(x))), int(round(float(y)))), radius, (0, 0, 255), 2)
+    return out
 
 
 class Service:
@@ -209,7 +221,14 @@ class Service:
                     else:
                         if result.get("proposals"):
                             self._offer(result["proposals"])
-                        self.emit({"type": "status", "state": "tracking", "detail": "Watching the table"})
+                        seen = int(result.get("seen") or 0)
+                        noun = "ball" if seen == 1 else "balls"
+                        self.emit({
+                            "type": "status",
+                            "state": "tracking",
+                            "detail": f"Seeing {seen} {noun}",
+                            "seen": seen,
+                        })
             except Exception as exc:
                 self._obs = None
                 self._obs_key = None

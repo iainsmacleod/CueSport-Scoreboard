@@ -48,7 +48,7 @@ def cloth_sample(warped: np.ndarray) -> dict[str, int]:
     return {"r": red, "g": green, "b": blue}
 
 
-def cloth_mask(warped: np.ndarray, cloth: dict, gap: float = 64.0) -> np.ndarray:
+def cloth_mask(warped: np.ndarray, cloth: dict, gap: float = 40.0) -> np.ndarray:
     color = np.array([cloth["b"], cloth["g"], cloth["r"]], dtype=np.float32)
     dist = np.linalg.norm(warped.astype(np.int16) - color.astype(np.int16), axis=2)
     mask = (dist > gap).astype(np.uint8) * 255
