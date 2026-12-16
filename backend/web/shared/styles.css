@@ -1538,6 +1538,17 @@ body.has-dash-nav .dash-tabs[hidden] {
 .landing-pitch-audience li + li {
   margin-top: 0.35rem;
 }
+.landing-pitch-figure {
+  margin: 1.1rem 0 0.15rem;
+}
+.landing-pitch-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  border: 1px solid #414868;
+  background: #0f1018;
+}
 .landing-pitch-asterisk {
   font-size: 0.85em;
   line-height: 0;
