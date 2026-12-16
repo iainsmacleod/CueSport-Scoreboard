@@ -597,6 +597,7 @@ export async function registerAccountRoutes(app) {
     supportContactUrl: config.supportContactUrl || null,
     /** youtube-nocookie embed URL when LANDING_PROMO_YOUTUBE_URL is set; otherwise null. */
     landingPromoYoutubeEmbedUrl: config.landingPromoYoutubeEmbedUrl || null,
+    gaMeasurementId: config.gaMeasurementId || null,
     billingEnabled: isStripeConfigured() && !config.allowDevAuth,
   }));
 }

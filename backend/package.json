@@ -8,7 +8,7 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "migrate": "node src/db/migrate.js",
-    "test": "node tests/cloud-api.mjs && node tests/impromptu-unit.mjs && node tests/complimentary-expiry-unit.mjs && node tests/session-reopen-unit.mjs && node tests/rack-timing-unit.mjs && node tests/public-stats-unit.mjs && node tests/subscription-period-unit.mjs && node tests/subscription-start-unit.mjs",
+    "test": "node tests/cloud-api.mjs && node tests/impromptu-unit.mjs && node tests/complimentary-expiry-unit.mjs && node tests/session-reopen-unit.mjs && node tests/rack-timing-unit.mjs && node tests/public-stats-unit.mjs && node tests/subscription-period-unit.mjs && node tests/subscription-start-unit.mjs && node tests/analytics-unit.mjs",
     "test:subscription-period": "node tests/subscription-period-unit.mjs",
     "test:subscription-start": "node tests/subscription-start-unit.mjs",
     "test:cloud": "node tests/cloud-api.mjs",

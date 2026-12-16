@@ -25,6 +25,7 @@ import {
   setSimulatedPlan,
   GAME_TYPES,
 } from '../shared/cloud-client.js?v=8.6.6';
+import { initAnalytics, track } from '../shared/analytics.js?v=8.6.6';
 import {
   computeDurationSeconds,
   formatDurationSeconds,
@@ -467,6 +468,7 @@ async function submitDockKeyModal() {
       return;
     }
     const created = await createApiKey(getServerUrl(), getToken(), label, role);
+    track('dock_key_created');
     closeDockKeyModal();
     if (created.quota) renderQuota(created.quota);
     await renderDashboard();
@@ -1399,6 +1401,7 @@ async function checkoutTier(tierId) {
     setBillingNotice('Starting Checkout…');
     const result = await startBillingCheckout(getServerUrl(), getToken(), tierId, true);
     if (result?.url) {
+      track('checkout_started', { tier: tierId });
       window.location.href = result.url;
       return;
     }
@@ -1926,10 +1929,11 @@ function openDashShareKeyModal({ label, key }) {
 async function shareApiKeyViaChannel(channel) {
   if (!pendingShareKey) return;
   const { subject, text } = pendingShareKey;
-  if (channel === 'native') {
+    if (channel === 'native') {
     if (typeof navigator.share !== 'function') return;
     try {
       await navigator.share({ title: subject, text });
+      track('dock_key_shared', { method: 'share' });
       closeDashShareKeyModal();
     } catch (err) {
       if (err && err.name !== 'AbortError') setError(err.message || 'Share failed');
@@ -1937,12 +1941,14 @@ async function shareApiKeyViaChannel(channel) {
     return;
   }
   if (channel === 'email') {
+    track('dock_key_shared', { method: 'email' });
     window.location.href =
       `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
     return;
   }
   if (channel === 'sms') {
     // iOS uses &body=, Android commonly accepts ?body=
+    track('dock_key_shared', { method: 'text' });
     window.location.href = `sms:?&body=${encodeURIComponent(text)}`;
     return;
   }
@@ -1954,6 +1960,7 @@ async function shareApiKeyViaChannel(channel) {
     }
     setError('');
     showKeyCopyNotice('Share message copied to clipboard.');
+    track('dock_key_shared', { method: 'copy' });
     closeDashShareKeyModal();
   }
 }
@@ -1969,6 +1976,7 @@ async function shareApiKey(k) {
       const payload = buildApiKeySharePayload(k.label, key);
       try {
         await navigator.share({ title: payload.subject, text: payload.text });
+        track('dock_key_shared', { method: 'share' });
         return;
       } catch (err) {
         if (err && err.name === 'AbortError') return;
@@ -2123,6 +2131,7 @@ function updatePlatformAccountFilterVisibility(which = getActiveDashTab()) {
 }
 
 function setActiveDashTab(which) {
+  const previous = getActiveDashTab();
   if (!DASH_TABS.has(which)) which = 'tables';
   if (which === 'account' && isPlatformAdminUser) which = 'admin';
   if (which === 'admin' && !isPlatformAdminUser) which = 'account';
@@ -2137,6 +2146,7 @@ function setActiveDashTab(which) {
   show('tabAdmin', which === 'admin');
   updatePlatformAccountFilterVisibility(which);
   syncPlatformTablesPolling();
+  if (which === 'stats' && previous !== 'stats') track('stats_viewed');
   if (which === 'stats') {
     selectedPlayerKey = '';
     playerDetailOpponentFilter = '';
@@ -3826,6 +3836,7 @@ async function copyPublicPlayerLink() {
   const url = `${publicStatsBaseUrl()}/player/${encodeURIComponent(id)}${qs ? `?${qs}` : ''}`;
   const ok = await copyTextToClipboard(url);
   if (!ok) throw new Error('Could not copy link to clipboard');
+  track('player_link_copied');
   showPlayerCopyNotice('Player stats link copied.');
 }
 
@@ -3864,6 +3875,7 @@ async function copySharedLeaderboardLink() {
   const url = result?.url || `${publicStatsBaseUrl()}/l/${encodeURIComponent(result.token)}`;
   const ok = await copyTextToClipboard(url);
   if (!ok) throw new Error('Could not copy link to clipboard');
+  track('leaderboard_link_copied');
   const status = document.getElementById('statsStatus');
   if (status) status.textContent = 'Event leaderboard link copied.';
   const shareBtn = document.getElementById('statsShareLeaderboardBtn');
@@ -6615,6 +6627,7 @@ async function submitDevLogin() {
     setStoredAccessToken(data.access_token);
     localStorage.setItem(SERVER_KEY, getServerUrl());
     lastTablesFingerprint = '';
+    track('sign_in');
     await renderDashboard();
   } catch (err) {
     const msg = err && err.name === 'AbortError'
@@ -6681,6 +6694,7 @@ async function createImpromptuTableFromDashboard() {
     const result = await createImpromptuRoom(getServerUrl(), getToken(), 'Ad-hoc Table');
     if (result.quota) renderQuota(result.quota, lastAccount);
     const roomId = result.room?.id;
+    if (roomId) track('adhoc_table_created');
     if (!roomId) throw new Error('Table created but no id returned');
     window.location.href = `${getServerUrl().replace(/\/$/, '')}/m/${roomId}?tab=setup`;
   } catch (err) {
@@ -6951,6 +6965,7 @@ async function handleGoogleCredentialResponse(response) {
     // cannot leave a half-broken admin JWT fighting the new Google session.
     await signOutSupabaseSession(config).catch(() => {});
     await signInWithGoogleIdToken(config, response.credential);
+    track('sign_in');
     localStorage.setItem(SERVER_KEY, getServerUrl());
     window.history.replaceState({}, '', window.location.pathname + window.location.search);
     await renderDashboard();
@@ -7191,6 +7206,7 @@ function clearStaleBootTimeoutError() {
   if (showingTimeout) setError('');
 }
 
+initAnalytics('dashboard');
 fetchPublicConfig(getServerUrl())
   .then(async (config) => {
     applyDashLoginCapabilities(config);

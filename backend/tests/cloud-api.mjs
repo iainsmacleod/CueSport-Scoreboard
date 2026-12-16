@@ -476,6 +476,12 @@ async function run() {
     'Privacy discloses AI development practice',
     /AI used in building the product/i.test(privacyText) && /AI coding assistants/i.test(privacyText)
   );
+  assert(
+    'Privacy discloses Google Analytics feature measurement',
+    /Google Analytics/i.test(privacyText)
+      && /measurement ID/i.test(privacyText)
+      && /do not include account email or player names/i.test(privacyText)
+  );
   assert('Privacy substitutes placeholders', !privacyText.includes('{{ENTITY_NAME}}'));
 
   const config = await fetchJson('/api/config/public');

@@ -55,6 +55,12 @@ export function parseYoutubeEmbedUrl(value) {
 const supportContactEmails = parseEmailList(process.env.SUPPORT_CONTACT_EMAIL);
 const landingPromoYoutubeEmbedUrl = parseYoutubeEmbedUrl(process.env.LANDING_PROMO_YOUTUBE_URL);
 
+/** GA4 measurement ID. Empty or invalid means analytics stays off. */
+export function parseGaMeasurementId(raw) {
+  const id = String(raw || '').trim();
+  return /^G-[A-Z0-9]+$/.test(id) ? id : '';
+}
+
 export const config = {
   port: parseInt(process.env.PORT || '3000', 10),
   host: process.env.HOST || '0.0.0.0',
@@ -142,6 +148,8 @@ export const config = {
    * Empty/invalid → tab hidden. Exposed via /api/config/public.
    */
   landingPromoYoutubeEmbedUrl,
+  /** GA4 measurement ID (G-…). Empty keeps the tag off. Exposed via /api/config/public. */
+  gaMeasurementId: parseGaMeasurementId(process.env.GA_MEASUREMENT_ID),
   legalContactEmail: process.env.LEGAL_CONTACT_EMAIL || '',
   legalEntityName: process.env.LEGAL_ENTITY_NAME || 'CueSport Scoreboard Cloud',
   legalGoverningLaw: process.env.LEGAL_GOVERNING_LAW || '[Operator province/country — fill before publish]',

@@ -32,6 +32,7 @@ import {
   installAppViewportHeightSync,
   settleAppViewportHeight,
 } from '../shared/viewport-shell.js?v=8.6.6';
+import { initAnalytics, track } from '../shared/analytics.js?v=8.6.6';
 
 let client = null;
 let roomId = '';
@@ -574,6 +575,7 @@ function wireMobileNav() {
           return;
         }
         const created = await createGuestLink(window.location.origin, token, roomId, name, shareAuthHeaders());
+        track('guest_link_created');
         if (nameInput) nameInput.value = '';
         cachedGuestShareToken = created.token;
         cachedGuestShareUrl = guestUrlFromLink(created);
@@ -593,7 +595,9 @@ function wireMobileNav() {
   });
   document.getElementById('shareRevealBtn')?.addEventListener('click', () => {
     if (!cachedGuestShareUrl) return;
-    setGuestShareRevealed(!guestShareRevealed);
+    const reveal = !guestShareRevealed;
+    setGuestShareRevealed(reveal);
+    if (reveal) track('qr_shown');
   });
   const copyBtn = document.getElementById('shareCopyBtn');
   if (copyBtn) {
@@ -604,6 +608,7 @@ function wireMobileNav() {
       }
       try {
         await navigator.clipboard.writeText(cachedGuestShareUrl);
+        track('guest_link_copied');
         copyBtn.textContent = 'Copied';
         setTimeout(() => { copyBtn.textContent = 'Copy link'; }, 1500);
       } catch (_) {
@@ -623,6 +628,7 @@ function wireMobileNav() {
           title: 'CueSport Scoreboard Cloud guest control link',
           url: cachedGuestShareUrl,
         });
+        track('qr_shared');
       } catch (err) {
         if (err && err.name !== 'AbortError') setError(err.message || 'Share failed');
       }
@@ -1152,6 +1158,31 @@ function showGuestLinkInUse(message) {
 function gameTypeLabel(id) {
   const g = GAME_TYPES.find((x) => x.id === id);
   return g ? g.label : (id || '—');
+}
+
+const BALL_TYPE_LABELS = {
+  american: 'World Balls',
+  international: 'International Balls',
+  unity: 'Unity Balls',
+  ultimate: 'Ultimate Pool Balls',
+  snooker: 'Snooker',
+};
+
+const MATCH_ANALYTICS = {
+  reset_scores: 'match_reset',
+  call_match_early: 'match_called',
+  end_match: 'match_ended',
+  destroy_table: 'table_destroyed',
+};
+
+function ballTypeLabel(value) {
+  return BALL_TYPE_LABELS[value] || '';
+}
+
+function earlyGameFeatureName() {
+  return document.getElementById('gameTypeSelect')?.value === 'game1'
+    ? 'win_on_break'
+    : 'early_game_ball';
 }
 
 function applyState(state) {
@@ -2699,11 +2730,16 @@ function flushPendingSetupFields() {
   try {
     if (raceNeeds && raceInput) {
       raceDirty = false;
-      sendCmd('set_race', { value: raceInput.value ?? '' });
+      const value = String(raceInput.value ?? '').trim();
+      if (sendCmd('set_race', { value: raceInput.value ?? '' }) && /^\d+$/.test(value)) {
+        track('race_saved', { race: value });
+      }
     }
     if (infoNeeds && gameInfoInput) {
       gameInfoDirty = false;
-      sendCmd('set_game_info', { value: gameInfoInput.value ?? '' });
+      if (sendCmd('set_game_info', { value: gameInfoInput.value ?? '' })) {
+        track('event_info_saved');
+      }
     }
     syncSaveIcons();
   } finally {
@@ -3134,11 +3170,14 @@ function wireSetupPanel() {
 
   document.getElementById('saveRaceBtn').onclick = () => {
     if (!raceDirty || !controlsEnabled()) return;
-    sendCmd('set_race', { value: raceInput?.value ?? '' });
+    const value = String(raceInput?.value ?? '').trim();
+    if (!sendCmd('set_race', { value })) return;
+    if (/^\d+$/.test(value)) track('race_saved', { race: value });
   };
   document.getElementById('saveGameInfoBtn').onclick = () => {
     if (!gameInfoDirty || !controlsEnabled()) return;
-    sendCmd('set_game_info', { value: gameInfoInput?.value ?? '' });
+    if (!sendCmd('set_game_info', { value: gameInfoInput?.value ?? '' })) return;
+    track('event_info_saved');
   };
   syncSaveIcons();
 
@@ -3146,7 +3185,11 @@ function wireSetupPanel() {
   if (gameTypeSelect) {
     gameTypeSelect.addEventListener('change', () => {
       markSetupPending('gameType', gameTypeSelect.value);
-      sendCmd('set_game_type', { gameType: gameTypeSelect.value });
+      const sent = sendCmd('set_game_type', { gameType: gameTypeSelect.value });
+      if (sent) {
+        const label = gameTypeLabel(gameTypeSelect.value);
+        if (label && label !== '—') track('game_type_selected', { game_type: label });
+      }
       syncSetupVariantOptions({
         gameType: gameTypeSelect.value,
         ballSelection: document.getElementById('ballSelectionSelect')?.value,
@@ -3156,19 +3199,34 @@ function wireSetupPanel() {
 
   document.getElementById('earlyGameBallCheckbox')?.addEventListener('change', (e) => {
     markSetupPending('earlyGameBall', e.target.checked ? '1' : '0');
-    sendCmd('set_early_game_ball', { enabled: e.target.checked });
+    if (!sendCmd('set_early_game_ball', { enabled: e.target.checked })) return;
+    track('game_feature_set', {
+      feature: earlyGameFeatureName(),
+      enabled: e.target.checked ? 'true' : 'false',
+    });
   });
   document.getElementById('snookerGoldCheckbox')?.addEventListener('change', (e) => {
     markSetupPending('snookerGold', e.target.checked ? '1' : '0');
-    sendCmd('set_snooker_gold', { enabled: e.target.checked });
+    if (!sendCmd('set_snooker_gold', { enabled: e.target.checked })) return;
+    track('game_feature_set', {
+      feature: 'golden_ball',
+      enabled: e.target.checked ? 'true' : 'false',
+    });
   });
   document.getElementById('pointBasedCheckbox')?.addEventListener('change', (e) => {
     markSetupPending('pointBased', e.target.checked ? '1' : '0');
-    sendCmd('set_point_based', { enabled: e.target.checked });
+    if (!sendCmd('set_point_based', { enabled: e.target.checked })) return;
+    track('game_feature_set', {
+      feature: 'point_based',
+      enabled: e.target.checked ? 'true' : 'false',
+    });
   });
   document.getElementById('ballSelectionSelect')?.addEventListener('change', (e) => {
     markSetupPending('ballSelection', e.target.value);
-    sendCmd('set_ball_selection', { value: e.target.value });
+    if (sendCmd('set_ball_selection', { value: e.target.value })) {
+      const ballType = ballTypeLabel(e.target.value);
+      if (ballType) track('ball_type_selected', { ball_type: ballType });
+    }
     syncSetupVariantOptions({
       gameType: gameTypeSelect?.value,
       ballSelection: e.target.value,
@@ -3218,7 +3276,10 @@ function wireCommands() {
         return;
       }
       if (MATCH_CONFIRM_CMDS.has(cmd)) {
-        openMatchConfirmModal(cmd, () => sendCmd(cmd, payload));
+        openMatchConfirmModal(cmd, () => {
+          if (!sendCmd(cmd, payload)) return;
+          if (MATCH_ANALYTICS[cmd]) track(MATCH_ANALYTICS[cmd]);
+        });
         return;
       }
       if (cmd === 'toggle_streaming') {
@@ -3230,7 +3291,9 @@ function wireCommands() {
         el.textContent = streaming ? 'Stopping…' : 'Starting…';
         el.disabled = true;
         el.classList.toggle('stream-active', expectOn);
-        if (!sendCmd(cmd, payload)) {
+        const sent = sendCmd(cmd, payload);
+        if (sent) track(streaming ? 'stream_stopped' : 'stream_started');
+        if (!sent) {
           el.dataset.streamPending = '0';
           el.dataset.streamExpect = '';
           el.textContent = streaming ? 'Stop Streaming' : 'Start Streaming';
@@ -3284,6 +3347,7 @@ function wireCommands() {
           syncReplayPanel(lastState || {});
           return;
         }
+        track(enable ? 'monitoring_started' : 'monitoring_stopped');
         lastState = Object.assign({}, lastState || {}, {
           replayControlsEnabled: true,
           monitoringActive: enable,
@@ -3315,6 +3379,10 @@ function wireCommands() {
           el.disabled = false;
           syncReplayPanel(lastState || {});
         }, 4000);
+        return;
+      }
+      if (cmd === 'instant_replay') {
+        if (sendCmd(cmd, payload)) track('clip_created');
         return;
       }
       sendCmd(cmd, payload);
@@ -3490,6 +3558,7 @@ async function connectGuestSession({ quiet, isCurrent, takeover = false }) {
       initialViewChosen = true;
     }
     syncReplayNavVisibility(joined.state || lastState || {});
+    if (!quiet) track('table_joined');
     setConnectionStatus(scoringHostPresent() ? 'connected' : 'waiting');
     updateControlsLock();
     reconnectAttempt = 0;
@@ -3538,6 +3607,7 @@ async function connectAuthenticatedSession({ quiet, isCurrent }) {
       if (!isCurrent()) return;
       token = data.access_token;
       setStoredAccessToken(token);
+      track('sign_in');
       syncLoginPanel();
     } catch (err) {
       if (!isCurrent()) return;
@@ -3651,6 +3721,7 @@ async function connectAuthenticatedSession({ quiet, isCurrent }) {
       setActiveView(urlTab);
       initialViewChosen = true;
     }
+    if (!quiet) track('table_joined');
     setConnectionStatus(scoringHostPresent() ? 'connected' : 'waiting');
     updateControlsLock();
     reconnectAttempt = 0;
@@ -3833,6 +3904,8 @@ const boot = pathContext();
  * Wait for public config + Supabase hydrate before choosing login vs auto-connect.
  * Matches dashboard boot — avoids racing a stale/missing cuesport_token after account switch.
  */
+initAnalytics('mobile');
+
 (async function bootMobileShell() {
   const status = document.getElementById('connectingStatus');
   if (status && !boot.guestToken) {
