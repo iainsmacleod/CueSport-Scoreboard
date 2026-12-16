@@ -91,7 +91,11 @@ export function subscriptionPeriodEndUnix(subscription) {
   for (const item of items) {
     const end = Number(item?.current_period_end);
     if (!Number.isFinite(end) || end <= 0) continue;
-    if (latest == null || end > latest) latest = end;
+    if (latest == null) {
+      latest = end;
+      continue;
+    }
+    if (end > latest) latest = end;
   }
   return latest;
 }

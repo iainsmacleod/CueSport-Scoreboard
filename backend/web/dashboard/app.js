@@ -46,6 +46,8 @@ import {
   settleAppViewportHeight,
 } from '../shared/viewport-shell.js?v=8.6.6';
 
+initAnalytics('dashboard');
+
 const SERVER_KEY = 'cuesport_server';
 const DASH_TAB_KEY = 'cuesport_dashboard_tab';
 const DASH_TABS = new Set(['tables', 'stats', 'settings', 'account', 'admin']);
@@ -7206,7 +7208,6 @@ function clearStaleBootTimeoutError() {
   if (showingTimeout) setError('');
 }
 
-initAnalytics('dashboard');
 fetchPublicConfig(getServerUrl())
   .then(async (config) => {
     applyDashLoginCapabilities(config);
