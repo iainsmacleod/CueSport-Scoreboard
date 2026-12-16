@@ -1540,10 +1540,12 @@ body.has-dash-nav .dash-tabs[hidden] {
 }
 .landing-pitch-figure {
   margin: 1.1rem 0 0.15rem;
+  text-align: center;
 }
 .landing-pitch-figure img {
-  display: block;
-  width: 100%;
+  display: inline-block;
+  width: auto;
+  max-width: 100%;
   height: auto;
   border-radius: 6px;
   border: 1px solid #414868;
