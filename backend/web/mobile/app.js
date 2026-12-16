@@ -2731,7 +2731,7 @@ function flushPendingSetupFields() {
     if (raceNeeds && raceInput) {
       raceDirty = false;
       const value = String(raceInput.value ?? '').trim();
-      if (sendCmd('set_race', { value: raceInput.value ?? '' }) && /^\d+$/.test(value)) {
+      if (sendCmd('set_race', { value }) && /^\d+$/.test(value)) {
         track('race_saved', { race: value });
       }
     }
