@@ -448,7 +448,11 @@ async function run() {
   assert(
     'Dashboard admin Entitlement through column',
     dashHtmlText.includes('Entitlement through')
+      && dashHtmlText.includes('Subscription Start')
+      && dashHtmlText.includes('Login Activity')
       && dashJsText.includes('formatAdminAccessEndDate')
+      && dashJsText.includes('subscription_started_at')
+      && dashJsText.includes('last_login_at')
       && dashJsText.includes('Complimentary (')
   );
 

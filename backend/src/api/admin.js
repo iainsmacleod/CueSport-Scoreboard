@@ -19,6 +19,7 @@ import {
   cancelCustomerSubscriptions,
   customerHasPriorSubscription,
   getSubscriptionBillingSummary,
+  isStripeConfigured,
   listCancelableCustomerSubscriptions,
 } from '../lib/stripe-billing.js';
 import { deleteSupabaseAuthUser } from '../lib/supabase-admin.js';
@@ -82,6 +83,55 @@ function enrichAdminRoom(room) {
   };
 }
 
+function entitlementIsoFromSummary(summary) {
+  if (!summary) return null;
+  const status = String(summary.status || '').toLowerCase();
+  if (!status || status === 'inactive') return null;
+  if (status === 'trialing') return summary.trialEnd || summary.currentPeriodEnd || null;
+  return summary.currentPeriodEnd || null;
+}
+
+function sameInstant(left, right) {
+  const a = Date.parse(left || '');
+  const b = Date.parse(right || '');
+  if (Number.isFinite(a) && Number.isFinite(b)) return a === b;
+  return String(left || '') === String(right || '');
+}
+
+/** Write Stripe's current period end and first subscribe date onto the account. */
+async function refreshStoredAccessEnds(accounts) {
+  if (!isStripeConfigured() || !accounts?.length) return;
+  await Promise.all(accounts.map(async (account) => {
+    if (!account?.id || !account.stripe_subscription_id) return;
+    let summary;
+    try {
+      summary = await getSubscriptionBillingSummary(account);
+    } catch {
+      return;
+    }
+    if (!summary) return;
+    const next = entitlementIsoFromSummary(summary);
+    if (next && !sameInstant(account.access_ends_at, next)) {
+      try {
+        sqlite.updateAccountSubscription(account.id, { accessEndsAt: next });
+        account.access_ends_at = next;
+      } catch {
+        // Keep the stored date when the write fails.
+      }
+    }
+    if (summary.startedAt) {
+      try {
+        const noted = sqlite.noteSubscriptionStartedAt(account.id, summary.startedAt);
+        if (noted?.subscription_started_at) {
+          account.subscription_started_at = noted.subscription_started_at;
+        }
+      } catch {
+        // Keep the stored start when the write fails.
+      }
+    }
+  }));
+}
+
 export async function registerAdminRoutes(app) {
   app.get('/api/admin/accounts', async (request, reply) => {
     const auth = await requirePlatformAdmin(request, reply);
@@ -89,6 +139,7 @@ export async function registerAdminRoutes(app) {
     const q = typeof request.query.q === 'string' ? request.query.q : '';
     const limit = request.query.limit || '100';
     const accounts = sqlite.listAccountsForAdmin({ q, limit });
+    await refreshStoredAccessEnds(accounts);
     const live = getActiveSeatCountsByAccount(accounts.map((a) => a.id));
     return {
       accounts: accounts.map((account) => {
@@ -110,6 +161,11 @@ export async function registerAdminRoutes(app) {
     const detail = sqlite.getAccountAdminDetail(request.params.id);
     if (!detail) return reply.code(404).send({ error: 'Account not found' });
     const account = sqlite.getAccountById(detail.id);
+    if (account) await refreshStoredAccessEnds([account]);
+    if (account?.access_ends_at) detail.access_ends_at = account.access_ends_at;
+    if (account?.subscription_started_at) {
+      detail.subscription_started_at = account.subscription_started_at;
+    }
     let billingSummary = null;
     try {
       billingSummary = await getSubscriptionBillingSummary(account || detail);

@@ -37,6 +37,47 @@ const roomCleanupAfter = new Map();
 const roomsBeingDeleted = new Set();
 const accountsBeingDeleted = new Set();
 
+/** apiKeyId -> last sqlite touch from a dock ping. Avoid a write on every 20s keepalive. */
+const dockSeenTouchAt = new Map();
+const DOCK_SEEN_TOUCH_MS = 60 * 1000;
+
+function noteDockSeenFromPing(meta) {
+  if (!meta || meta.client !== 'dock' || !meta.apiKeyId) return;
+  const now = Date.now();
+  const previous = dockSeenTouchAt.get(meta.apiKeyId) || 0;
+  if (now - previous < DOCK_SEEN_TOUCH_MS) return;
+  dockSeenTouchAt.set(meta.apiKeyId, now);
+  try {
+    sqlite.touchRoomDockByApiKey(
+      meta.apiKeyId,
+      meta.instanceKey || 'default',
+      meta.clientVersion,
+    );
+  } catch (err) {
+    dockSeenTouchAt.delete(meta.apiKeyId);
+    console.error('dock ping last-seen update failed', err);
+  }
+}
+
+/** accountId -> last sqlite touch from a dashboard or phone connection. */
+const loginSeenTouchAt = new Map();
+const LOGIN_SEEN_TOUCH_MS = 60 * 1000;
+
+function noteLoginSeen(meta, { force = false } = {}) {
+  if (!meta || !meta.accountId) return;
+  if (meta.client !== 'dashboard' && meta.client !== 'mobile') return;
+  const now = Date.now();
+  const previous = loginSeenTouchAt.get(meta.accountId) || 0;
+  if (!force && now - previous < LOGIN_SEEN_TOUCH_MS) return;
+  loginSeenTouchAt.set(meta.accountId, now);
+  try {
+    sqlite.touchAccountLogin(meta.accountId);
+  } catch (err) {
+    loginSeenTouchAt.delete(meta.accountId);
+    console.error('login last-seen update failed', err);
+  }
+}
+
 let sweeperTimer = null;
 
 function getRoomClients(roomId) {
@@ -421,6 +462,8 @@ async function handleMessage(ws, meta, msg) {
       return ws.close();
     case 'ping':
       send(ws, { type: 'pong', ts: new Date().toISOString() });
+      noteDockSeenFromPing(meta);
+      noteLoginSeen(meta);
       return;
     default:
       send(ws, { type: 'error', code: 'unknown_type', message: `Unknown message type: ${msg.type}` });
@@ -578,6 +621,7 @@ async function handleDashboardJoin(ws, meta, msg, authenticateJoin) {
   meta.accountId = accountId;
   meta.client = 'dashboard';
   meta.roomId = null;
+  noteLoginSeen(meta, { force: true });
   addAccountDashboard(accountId, ws);
   send(ws, {
     type: 'joined',
@@ -694,7 +738,8 @@ async function handleRoomClientJoin(ws, meta, msg, authenticateJoin) {
     if (client === 'dock' && meta.apiKeyId) {
       const clientVersion = msg.client_version || msg.version || null;
       meta.clientVersion = clientVersion ? String(clientVersion).trim().slice(0, 40) || null : null;
-      sqlite.touchRoomDockByApiKey(meta.apiKeyId, msg.instance_id || 'default', meta.clientVersion);
+      meta.instanceKey = msg.instance_id || 'default';
+      sqlite.touchRoomDockByApiKey(meta.apiKeyId, meta.instanceKey, meta.clientVersion);
     }
   }
 
@@ -750,6 +795,7 @@ async function handleRoomClientJoin(ws, meta, msg, authenticateJoin) {
   meta.client = client;
   meta.isAuthority = false;
   meta.roomKind = roomKind;
+  if (client === 'mobile') noteLoginSeen(meta, { force: true });
 
   if (roomKind === 'impromptu' && canClaimImpromptuAuthority(meta, client) && !findRoomAuthority(roomId)) {
     meta.isAuthority = true;

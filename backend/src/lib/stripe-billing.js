@@ -64,6 +64,39 @@ function unixToIso(seconds) {
 }
 
 /**
+ * First subscribe date. Stripe keeps start_date on the subscription; created is the fallback.
+ */
+export function subscriptionStartedAtIso(subscription) {
+  if (!subscription) return null;
+  const start = Number(subscription.start_date);
+  const created = Number(subscription.created);
+  const unix = Number.isFinite(start) && start > 0
+    ? start
+    : (Number.isFinite(created) && created > 0 ? created : null);
+  return unixToIso(unix);
+}
+
+/**
+ * Paid period end in unix seconds.
+ * Older Stripe payloads put this on the subscription. Newer ones put it on each item.
+ * Use the latest item end when several exist.
+ */
+export function subscriptionPeriodEndUnix(subscription) {
+  if (!subscription) return null;
+  const top = Number(subscription.current_period_end);
+  if (Number.isFinite(top) && top > 0) return top;
+  const items = subscription.items?.data;
+  if (!Array.isArray(items)) return null;
+  let latest = null;
+  for (const item of items) {
+    const end = Number(item?.current_period_end);
+    if (!Number.isFinite(end) || end <= 0) continue;
+    if (latest == null || end > latest) latest = end;
+  }
+  return latest;
+}
+
+/**
  * Retrieve a Stripe Price (expand product) with short TTL cache.
  * @returns {Promise<{
  *   priceId: string,
@@ -180,7 +213,7 @@ export async function listCancelableCustomerSubscriptions(customerId) {
       tier,
       planName: tier ? getTierDisplayName(tier) : 'Stripe subscription',
       trialEnd: unixToIso(subscription.trial_end),
-      currentPeriodEnd: unixToIso(subscription.current_period_end),
+      currentPeriodEnd: unixToIso(subscriptionPeriodEndUnix(subscription)),
     };
   });
 }
@@ -293,6 +326,7 @@ export async function buildPlansCatalogFromStripe() {
  *   interval: string|null,
  *   currentPeriodEnd: string|null,
  *   trialEnd: string|null,
+ *   startedAt: string|null,
  *   cancelAtPeriodEnd: boolean,
  *   cancelAt: string|null,
  * }|null>}
@@ -316,9 +350,10 @@ export async function getSubscriptionBillingSummary(account) {
     const priceId = price?.id || null;
     const tier = priceIdToTier(priceId) || account.subscription_tier || null;
     const cancelAtPeriodEnd = !!subscription.cancel_at_period_end;
+    const periodEnd = subscriptionPeriodEndUnix(subscription);
     const cancelAt = unixToIso(subscription.cancel_at)
       || (cancelAtPeriodEnd
-        ? unixToIso(subscription.trial_end || subscription.current_period_end)
+        ? unixToIso(subscription.trial_end || periodEnd)
         : null);
     const value = {
       planName: tier ? getTierDisplayName(tier) : (price?.nickname || null),
@@ -327,8 +362,9 @@ export async function getSubscriptionBillingSummary(account) {
       unitAmount: price?.unit_amount != null ? price.unit_amount : null,
       currency: price?.currency || null,
       interval: price?.recurring?.interval || null,
-      currentPeriodEnd: unixToIso(subscription.current_period_end),
+      currentPeriodEnd: unixToIso(periodEnd),
       trialEnd: unixToIso(subscription.trial_end),
+      startedAt: subscriptionStartedAtIso(subscription),
       cancelAtPeriodEnd,
       cancelAt,
     };
@@ -360,10 +396,12 @@ export function mapStripeSubscriptionStatus(status) {
 export function accessEndsAtFromSubscription(subscription, mappedStatus) {
   const status = String(mappedStatus || mapStripeSubscriptionStatus(subscription?.status) || '').toLowerCase();
   if (!subscription || status === 'inactive') return null;
+  const periodEnd = subscriptionPeriodEndUnix(subscription);
   if (status === 'trialing') {
-    return unixToIso(subscription.trial_end || subscription.current_period_end);
+    return unixToIso(subscription.trial_end || periodEnd);
   }
-  return unixToIso(subscription.current_period_end || subscription.trial_end);
+  // Active and past_due follow the current paid period, not the original trial end.
+  return unixToIso(periodEnd);
 }
 
 export function tierFromSubscription(subscription) {

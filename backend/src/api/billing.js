@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { isAccountAdminAuth } from '../lib/dock-roles.js';
 import {
   accessEndsAtFromSubscription,
+  subscriptionStartedAtIso,
   buildPlansCatalogFromStripe,
   customerHasPriorSubscription,
   getStripe,
@@ -81,6 +82,7 @@ async function syncAccountFromSubscription(accountId, subscription) {
   }
   const previousTier = account.subscription_tier;
   const nextTier = tier || previousTier;
+  const nextAccess = accessEndsAtFromSubscription(subscription, status);
   const updated = sqlite.updateAccountSubscription(accountId, {
     subscriptionStatus: status,
     subscriptionTier: tier || undefined,
@@ -89,8 +91,11 @@ async function syncAccountFromSubscription(accountId, subscription) {
       : subscription.customer?.id,
     stripeSubscriptionId: subscription.id,
     cancelAtPeriodEnd: status === 'inactive' ? false : !!subscription.cancel_at_period_end,
-    accessEndsAt: accessEndsAtFromSubscription(subscription, status),
+    // A payload with no period end must not wipe a date we already stored.
+    accessEndsAt: (nextAccess == null && status !== 'inactive') ? undefined : nextAccess,
   });
+  const startedAt = subscriptionStartedAtIso(subscription);
+  if (startedAt) sqlite.noteSubscriptionStartedAt(accountId, startedAt);
   if (
     (status === 'active' || status === 'trialing' || status === 'past_due')
     && isTierDowngrade(previousTier, nextTier)
@@ -404,7 +409,9 @@ async function handleStripeEvent(event, log) {
 
   if (type === 'invoice.payment_failed' || type === 'invoice.paid') {
     const customerId = typeof obj?.customer === 'string' ? obj.customer : obj?.customer?.id;
-    const subscriptionId = typeof obj?.subscription === 'string' ? obj.subscription : obj?.subscription?.id;
+    const parentSub = obj?.parent?.subscription_details?.subscription;
+    const subscriptionId = (typeof obj?.subscription === 'string' ? obj.subscription : obj?.subscription?.id)
+      || (typeof parentSub === 'string' ? parentSub : parentSub?.id);
     if (!subscriptionId) return;
     const stripe = getStripe();
     const subscription = await stripe.subscriptions.retrieve(subscriptionId);

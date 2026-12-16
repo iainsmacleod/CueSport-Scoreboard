@@ -24,13 +24,13 @@ import {
   openBillingPortal,
   setSimulatedPlan,
   GAME_TYPES,
-} from '../shared/cloud-client.js?v=8.6.5';
+} from '../shared/cloud-client.js?v=8.6.6';
 import {
   computeDurationSeconds,
   formatDurationSeconds,
   enrichRacksWithDuration,
   sumRackDurationSeconds,
-} from '../shared/match-racks.js?v=8.6.5';
+} from '../shared/match-racks.js?v=8.6.6';
 import {
   getStoredAccessToken,
   setStoredAccessToken,
@@ -39,11 +39,11 @@ import {
   adoptOAuthHashSession,
   getFreshAccessToken,
   signOutSupabaseSession,
-} from '../shared/supabase-session.js?v=8.6.5';
+} from '../shared/supabase-session.js?v=8.6.6';
 import {
   installAppViewportHeightSync,
   settleAppViewportHeight,
-} from '../shared/viewport-shell.js?v=8.6.5';
+} from '../shared/viewport-shell.js?v=8.6.6';
 
 const SERVER_KEY = 'cuesport_server';
 const DASH_TAB_KEY = 'cuesport_dashboard_tab';
@@ -153,38 +153,44 @@ const ADMIN_SORT_DEFAULTS = {
   email: 'asc',
   status: 'asc',
   tier: 'asc',
+  subscriptionStart: 'desc',
   entitlement: 'desc',
   keys: 'desc',
   activeDock: 'desc',
   activeAdhoc: 'desc',
   dockVersion: 'desc',
   lastActivity: 'desc',
+  loginActivity: 'desc',
 };
 const ADMIN_SORT_LABELS = {
   email: 'Email',
   status: 'Status',
   tier: 'Tier',
+  subscriptionStart: 'Subscription Start',
   entitlement: 'Entitlement through',
   keys: 'Keys',
   activeDock: 'Active Dock',
   activeAdhoc: 'Active Ad-Hoc',
   dockVersion: 'Dock version',
   lastActivity: 'Last activity',
+  loginActivity: 'Login Activity',
 };
 const ADMIN_FILTER_KEYS = [
-  'email', 'status', 'tier', 'entitlement', 'keys',
-  'activeDock', 'activeAdhoc', 'dockVersion', 'lastActivity',
+  'email', 'status', 'tier', 'subscriptionStart', 'entitlement', 'keys',
+  'activeDock', 'activeAdhoc', 'dockVersion', 'lastActivity', 'loginActivity',
 ];
 const adminColumnFilters = {
   email: '',
   status: '',
   tier: '',
+  subscriptionStart: '',
   entitlement: '',
   keys: '',
   activeDock: '',
   activeAdhoc: '',
   dockVersion: '',
   lastActivity: '',
+  loginActivity: '',
 };
 /** Platform admin: empty = own account; `__all__` = every tenant; otherwise one tenant. */
 let platformViewAccountId = '';
@@ -2526,10 +2532,23 @@ function setAdminSort(key) {
   renderAdminAccountsTable();
 }
 
+function adminIsoMs(raw) {
+  if (!raw) return null;
+  const d = parseUtcDate(raw) || new Date(raw);
+  const ms = d && typeof d.getTime === 'function' ? d.getTime() : NaN;
+  return Number.isFinite(ms) ? ms : null;
+}
+
 function adminAccountViewModel(account) {
   const entitlement = formatAdminAccessEndDate(account);
   const lastActivityLabel = account.last_activity_at
     ? formatLocalDate(account.last_activity_at)
+    : '—';
+  const subscriptionStartLabel = account.subscription_started_at
+    ? formatLocalDate(account.subscription_started_at)
+    : '—';
+  const loginActivityLabel = account.last_login_at
+    ? formatLocalDate(account.last_login_at)
     : '—';
   const dockVersion = account.dock_client_version
     ? String(account.dock_client_version).trim()
@@ -2539,6 +2558,8 @@ function adminAccountViewModel(account) {
     email: String(account.email || ''),
     status: formatAdminSubscriptionStatus(account),
     tier: adminTierLabel(account),
+    subscriptionStart: subscriptionStartLabel,
+    subscriptionStartMs: adminIsoMs(account.subscription_started_at),
     entitlement,
     entitlementMs: adminParseSortDateMs(entitlement === '—' ? null : entitlement, account),
     keys: Number(account.api_key_count) || 0,
@@ -2547,9 +2568,9 @@ function adminAccountViewModel(account) {
     dockVersion: dockVersion || '—',
     dockVersionRaw: dockVersion,
     lastActivity: lastActivityLabel,
-    lastActivityMs: account.last_activity_at
-      ? (parseUtcDate(account.last_activity_at) || new Date(account.last_activity_at))?.getTime?.() || null
-      : null,
+    lastActivityMs: adminIsoMs(account.last_activity_at),
+    loginActivity: loginActivityLabel,
+    loginActivityMs: adminIsoMs(account.last_login_at),
   };
 }
 
@@ -2597,12 +2618,14 @@ function filterAdminAccounts(rows) {
     if (!adminTextMatches(row.email, adminColumnFilters.email)) return false;
     if (!adminTextMatches(row.status, adminColumnFilters.status)) return false;
     if (!adminTextMatches(row.tier, adminColumnFilters.tier)) return false;
+    if (!adminTextMatches(row.subscriptionStart, adminColumnFilters.subscriptionStart)) return false;
     if (!adminTextMatches(row.entitlement, adminColumnFilters.entitlement)) return false;
     if (!adminNumericMatches(row.keys, adminColumnFilters.keys)) return false;
     if (!adminNumericMatches(row.activeDock, adminColumnFilters.activeDock)) return false;
     if (!adminNumericMatches(row.activeAdhoc, adminColumnFilters.activeAdhoc)) return false;
     if (!adminTextMatches(row.dockVersion, adminColumnFilters.dockVersion)) return false;
     if (!adminTextMatches(row.lastActivity, adminColumnFilters.lastActivity)) return false;
+    if (!adminTextMatches(row.loginActivity, adminColumnFilters.loginActivity)) return false;
     return true;
   });
 }
@@ -2636,8 +2659,14 @@ function sortAdminAccounts(rows) {
       case 'entitlement':
         return adminCompareNullableMs(left.entitlementMs, right.entitlementMs, dir)
           || String(left.email).localeCompare(String(right.email), undefined, { sensitivity: 'base' });
+      case 'subscriptionStart':
+        return adminCompareNullableMs(left.subscriptionStartMs, right.subscriptionStartMs, dir)
+          || String(left.email).localeCompare(String(right.email), undefined, { sensitivity: 'base' });
       case 'lastActivity':
         return adminCompareNullableMs(left.lastActivityMs, right.lastActivityMs, dir)
+          || String(left.email).localeCompare(String(right.email), undefined, { sensitivity: 'base' });
+      case 'loginActivity':
+        return adminCompareNullableMs(left.loginActivityMs, right.loginActivityMs, dir)
           || String(left.email).localeCompare(String(right.email), undefined, { sensitivity: 'base' });
       case 'keys':
       case 'activeDock':
@@ -2792,13 +2821,13 @@ function renderAdminAccountsTable() {
   updateAdminSortHeaders();
   const totalCount = adminAccountsCache.length;
   if (!totalCount) {
-    body.innerHTML = '<tr><td colspan="9">No accounts</td></tr>';
+    body.innerHTML = '<tr><td colspan="11">No accounts</td></tr>';
     updateAdminAccountsStatus(0, 0);
     return;
   }
   const rows = sortAdminAccounts(filterAdminAccounts(adminAccountsCache.map(adminAccountViewModel)));
   if (!rows.length) {
-    body.innerHTML = '<tr><td colspan="9">No accounts match the current filters.</td></tr>';
+    body.innerHTML = '<tr><td colspan="11">No accounts match the current filters.</td></tr>';
     updateAdminAccountsStatus(0, totalCount);
     return;
   }
@@ -2812,12 +2841,14 @@ function renderAdminAccountsTable() {
       <td>${escapeHtml(row.email)}${isOwnAdminAccount(a.id) ? ' <span class="admin-self-badge">You</span>' : ''}</td>
       <td>${escapeHtml(row.status)}</td>
       <td>${escapeHtml(row.tier)}</td>
+      <td>${escapeHtml(row.subscriptionStart)}</td>
       <td>${escapeHtml(row.entitlement)}</td>
       <td>${row.keys}</td>
       <td>${row.activeDock}</td>
       <td>${row.activeAdhoc}</td>
       <td>${escapeHtml(row.dockVersion)}</td>
       <td>${escapeHtml(row.lastActivity)}</td>
+      <td>${escapeHtml(row.loginActivity)}</td>
     </tr>
   `;
   }).join('');
@@ -2920,7 +2951,9 @@ async function loadAdminAccountDetail(accountId) {
             ? ` <span class="hint">(billing field: ${escapeHtml(formatAdminTierLabel(account.subscription_tier))})</span>`
             : ''
         }</div>
+        <div><strong>Subscription Start:</strong> ${escapeHtml(account.subscription_started_at ? formatLocalDate(account.subscription_started_at) : '—')}</div>
         <div><strong>Entitlement through:</strong> ${escapeHtml(formatAdminAccessEndDate(account))}</div>
+        <div><strong>Login Activity:</strong> ${escapeHtml(account.last_login_at ? formatLocalDate(account.last_login_at) : '—')}</div>
         <div><strong>Created:</strong> ${escapeHtml(account.created_at ? formatLocalDate(account.created_at) : '—')}</div>
         <div><strong>Quota:</strong> ${
           quota?.limits

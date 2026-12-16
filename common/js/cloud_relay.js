@@ -10,6 +10,9 @@
 
     let ws = null;
     let reconnectTimer = null;
+    let pingTimer = null;
+    /** Same keepalive as the phone and dashboard Cloud client. */
+    const PING_INTERVAL_MS = 20000;
     let reconnectAttempts = 0;
     let graceTimer = null;
     let reconnectGraceUntil = 0;
@@ -960,6 +963,23 @@
         }, delayMs == null ? 50 : delayMs);
     }
 
+    function stopPing() {
+        if (pingTimer) {
+            clearInterval(pingTimer);
+            pingTimer = null;
+        }
+    }
+
+    function startPing() {
+        stopPing();
+        pingTimer = setInterval(function () {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            try {
+                ws.send(JSON.stringify({ type: 'ping', ts: new Date().toISOString() }));
+            } catch (_) { /* the close handler reconnects */ }
+        }, PING_INTERVAL_MS);
+    }
+
     function connect() {
         if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) {
             return;
@@ -982,6 +1002,7 @@
                 reconnectAttempts = 0;
                 isConnected = true;
                 sendJoin();
+                startPing();
             };
             ws.onmessage = function (event) {
                 try {
@@ -996,6 +1017,7 @@
                 isJoined = false;
             };
             ws.onclose = function () {
+                stopPing();
                 isConnected = false;
                 isJoined = false;
                 if (isBlockedByServer || seatConflictActive) {
@@ -1053,6 +1075,7 @@
     }
 
     function handleMessage(data) {
+        if (data.type === 'pong') return;
         if (data.type === 'joined') {
             isJoined = true;
             seatConflictActive = false;
@@ -1155,6 +1178,7 @@
     }
 
     function disconnect() {
+        stopPing();
         if (reconnectTimer) {
             clearTimeout(reconnectTimer);
             reconnectTimer = null;

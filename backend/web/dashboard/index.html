@@ -4,16 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>CueSport Scoreboard Cloud — Dashboard</title>
-  <link rel="icon" type="image/png" href="/web/images/brand/logo.png?v=8.6.5" />
+  <link rel="icon" type="image/png" href="/web/images/brand/logo.png?v=8.6.6" />
   <link rel="apple-touch-icon" href="/web/images/balls/8ball_small.png" />
-  <link rel="stylesheet" href="/web/shared/styles.css?v=8.6.5" />
+  <link rel="stylesheet" href="/web/shared/styles.css?v=8.6.6" />
 </head>
 <body class="dashboard-page">
   <header class="site-header">
     <div class="site-header-inner">
       <div>
         <a class="site-brand" href="/">
-          <img class="site-brand-mark" src="/web/images/brand/logo.png?v=8.6.5" alt="" />
+          <img class="site-brand-mark" src="/web/images/brand/logo.png?v=8.6.6" alt="" />
           <h1>CueSport Scoreboard Cloud</h1>
         </a>
       </div>
@@ -33,7 +33,7 @@
   </header>
   <main id="app" class="dashboard-main">
     <section id="dashboardBoot" class="app-boot panel" role="status" aria-live="polite" aria-busy="true">
-      <img class="app-boot-mark" src="/web/images/brand/logo.png?v=8.6.5" alt="" />
+      <img class="app-boot-mark" src="/web/images/brand/logo.png?v=8.6.6" alt="" />
       <div class="app-boot-spinner" aria-hidden="true"></div>
       <p>Loading dashboard…</p>
     </section>
@@ -173,7 +173,7 @@
                 <div id="tablesSetupTrack" class="tables-setup-track">
                   <article class="tables-setup-slide" data-setup-title="Add CueSport Scoreboard to OBS">
                     <figure class="tables-setup-media">
-                      <img src="/web/images/onboarding/setup-step-1-obs-dock.png?v=8.6.5" alt="CueSport Scoreboard dock ready to use in OBS" width="642" height="647" />
+                      <img src="/web/images/onboarding/setup-step-1-obs-dock.png?v=8.6.6" alt="CueSport Scoreboard dock ready to use in OBS" width="642" height="647" />
                     </figure>
                     <div class="tables-setup-copy">
                       <span class="tables-setup-number">1</span>
@@ -184,7 +184,7 @@
                   </article>
                   <article class="tables-setup-slide" data-setup-title="Choose your Cloud service">
                     <figure class="tables-setup-media">
-                      <img src="/web/images/onboarding/setup-step-2-cloud-choice.png?v=8.6.5" alt="CueSport Scoreboard Cloud connection window showing managed and self-hosted choices" width="502" height="515" loading="lazy" />
+                      <img src="/web/images/onboarding/setup-step-2-cloud-choice.png?v=8.6.6" alt="CueSport Scoreboard Cloud connection window showing managed and self-hosted choices" width="502" height="515" loading="lazy" />
                     </figure>
                     <div class="tables-setup-copy">
                       <span class="tables-setup-number">2</span>
@@ -194,7 +194,7 @@
                   </article>
                   <article class="tables-setup-slide" data-setup-title="Create an OBS Dock Key">
                     <figure class="tables-setup-media">
-                      <img src="/web/images/onboarding/setup-step-3-create-key.png?v=8.6.5" alt="Create Dock Key window with Table 1 and Trusted Operator selected" width="768" height="430" loading="lazy" />
+                      <img src="/web/images/onboarding/setup-step-3-create-key.png?v=8.6.6" alt="Create Dock Key window with Table 1 and Trusted Operator selected" width="768" height="430" loading="lazy" />
                     </figure>
                     <div class="tables-setup-copy">
                       <span class="tables-setup-number">3</span>
@@ -206,7 +206,7 @@
                   </article>
                   <article class="tables-setup-slide" data-setup-title="Paste the key and connect">
                     <figure class="tables-setup-media tables-setup-media-key">
-                      <img src="/web/images/onboarding/setup-step-4-paste-connect.png?v=8.6.5" alt="OBS Dock Key pasted into Cloud Connection above Save and Connect" width="502" height="515" loading="lazy" />
+                      <img src="/web/images/onboarding/setup-step-4-paste-connect.png?v=8.6.6" alt="OBS Dock Key pasted into Cloud Connection above Save and Connect" width="502" height="515" loading="lazy" />
                     </figure>
                     <div class="tables-setup-copy">
                       <span class="tables-setup-number">4</span>
@@ -540,23 +540,27 @@
                   <th scope="col" data-sort-key="email" data-label="Email" class="stats-sortable" title="Click to sort; click again to reverse">Email</th>
                   <th scope="col" data-sort-key="status" data-label="Status" class="stats-sortable" title="Click to sort; click again to reverse">Status</th>
                   <th scope="col" data-sort-key="tier" data-label="Tier" class="stats-sortable" title="Click to sort; click again to reverse">Tier</th>
+                  <th scope="col" data-sort-key="subscriptionStart" data-label="Subscription Start" class="stats-sortable" title="Click to sort; click again to reverse">Subscription Start</th>
                   <th scope="col" data-sort-key="entitlement" data-label="Entitlement through" class="stats-sortable" title="Click to sort; click again to reverse">Entitlement through</th>
                   <th scope="col" data-sort-key="keys" data-label="Keys" class="stats-sortable" title="Click to sort; click again to reverse">Keys</th>
                   <th scope="col" data-sort-key="activeDock" data-label="Active Dock" class="stats-sortable" title="Click to sort; click again to reverse">Active Dock</th>
                   <th scope="col" data-sort-key="activeAdhoc" data-label="Active Ad-Hoc" class="stats-sortable" title="Click to sort; click again to reverse">Active Ad-Hoc</th>
                   <th scope="col" data-sort-key="dockVersion" data-label="Dock version" class="stats-sortable" title="Click to sort; click again to reverse">Dock version</th>
                   <th scope="col" data-sort-key="lastActivity" data-label="Last activity" class="stats-sortable" title="Click to sort; click again to reverse">Last activity</th>
+                  <th scope="col" data-sort-key="loginActivity" data-label="Login Activity" class="stats-sortable" title="Click to sort; click again to reverse">Login Activity</th>
                 </tr>
                 <tr class="admin-filter-row">
                   <th scope="col"><input id="adminFilterEmail" class="admin-col-filter" type="search" data-admin-filter="email" placeholder="Filter…" autocomplete="off" aria-label="Filter by email" /></th>
                   <th scope="col"><input id="adminFilterStatus" class="admin-col-filter" type="search" data-admin-filter="status" placeholder="Filter…" autocomplete="off" aria-label="Filter by status" /></th>
                   <th scope="col"><input id="adminFilterTier" class="admin-col-filter" type="search" data-admin-filter="tier" placeholder="Filter…" autocomplete="off" aria-label="Filter by tier" /></th>
+                  <th scope="col"><input id="adminFilterSubscriptionStart" class="admin-col-filter" type="search" data-admin-filter="subscriptionStart" placeholder="Filter…" autocomplete="off" aria-label="Filter by subscription start" /></th>
                   <th scope="col"><input id="adminFilterEntitlement" class="admin-col-filter" type="search" data-admin-filter="entitlement" placeholder="Filter…" autocomplete="off" aria-label="Filter by entitlement date" /></th>
                   <th scope="col"><input id="adminFilterKeys" class="admin-col-filter" type="search" data-admin-filter="keys" placeholder="Filter…" autocomplete="off" inputmode="numeric" aria-label="Filter by keys" /></th>
                   <th scope="col"><input id="adminFilterActiveDock" class="admin-col-filter" type="search" data-admin-filter="activeDock" placeholder="Filter…" autocomplete="off" inputmode="numeric" aria-label="Filter by active docks" /></th>
                   <th scope="col"><input id="adminFilterActiveAdhoc" class="admin-col-filter" type="search" data-admin-filter="activeAdhoc" placeholder="Filter…" autocomplete="off" inputmode="numeric" aria-label="Filter by active ad-hoc" /></th>
                   <th scope="col"><input id="adminFilterDockVersion" class="admin-col-filter" type="search" data-admin-filter="dockVersion" placeholder="Filter…" autocomplete="off" aria-label="Filter by dock version" /></th>
                   <th scope="col"><input id="adminFilterLastActivity" class="admin-col-filter" type="search" data-admin-filter="lastActivity" placeholder="Filter…" autocomplete="off" aria-label="Filter by last activity" /></th>
+                  <th scope="col"><input id="adminFilterLoginActivity" class="admin-col-filter" type="search" data-admin-filter="loginActivity" placeholder="Filter…" autocomplete="off" aria-label="Filter by login activity" /></th>
                 </tr>
               </thead>
               <tbody id="adminAccountsBody"></tbody>
@@ -744,6 +748,6 @@
     </div>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-  <script type="module" src="/web/dashboard/app.js?v=8.6.5"></script>
+  <script type="module" src="/web/dashboard/app.js?v=8.6.6"></script>
 </body>
 </html>

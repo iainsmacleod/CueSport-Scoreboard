@@ -9,7 +9,7 @@ import {
   isRaceLocked,
   truncatePlayerName,
   winnerSlotFromScores,
-} from './scoreboard-helpers.js?v=8.6.5';
+} from './scoreboard-helpers.js?v=8.6.6';
 
 const POOL_BALL_COUNTS = {
   game1: 15, game2: 9, game3: 10, game4: 15,

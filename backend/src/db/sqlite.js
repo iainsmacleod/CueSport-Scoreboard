@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS accounts (
   deletion_status TEXT NOT NULL DEFAULT 'active',
   deletion_started_at TEXT,
   deletion_error TEXT,
+  subscription_started_at TEXT,
+  last_login_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -188,6 +190,12 @@ function ensureAccountColumns(database) {
   }
   if (!cols.has('access_ends_at')) {
     database.exec('ALTER TABLE accounts ADD COLUMN access_ends_at TEXT');
+  }
+  if (!cols.has('subscription_started_at')) {
+    database.exec('ALTER TABLE accounts ADD COLUMN subscription_started_at TEXT');
+  }
+  if (!cols.has('last_login_at')) {
+    database.exec('ALTER TABLE accounts ADD COLUMN last_login_at TEXT');
   }
 }
 
@@ -708,6 +716,38 @@ export function updateAccountSubscription(accountId, {
   return getAccountById(accountId);
 }
 
+/**
+ * Remember the earliest Stripe subscription start. Later renewals and a new
+ * subscription must not move this date forward.
+ */
+export function noteSubscriptionStartedAt(accountId, startedAt) {
+  if (!accountId || !startedAt) return null;
+  const existing = getAccountById(accountId);
+  if (!existing) return null;
+  const current = existing.subscription_started_at || null;
+  let next = startedAt;
+  if (current) {
+    const currentMs = Date.parse(current);
+    const nextMs = Date.parse(startedAt);
+    if (Number.isFinite(currentMs) && Number.isFinite(nextMs)) {
+      next = currentMs <= nextMs ? current : startedAt;
+    }
+  }
+  if (next === current) return existing;
+  getDb().prepare(
+    'UPDATE accounts SET subscription_started_at = ? WHERE id = ?'
+  ).run(next, accountId);
+  return getAccountById(accountId);
+}
+
+/** Dashboard or phone connection. Guest links do not count. */
+export function touchAccountLogin(accountId) {
+  if (!accountId) return;
+  getDb().prepare(
+    `UPDATE accounts SET last_login_at = datetime('now') WHERE id = ?`
+  ).run(accountId);
+}
+
 /** Dock rooms with no room_docks mapping (junk from legacy signup). Ad-hoc rooms are intentionally unmapped. */
 export function listUnmappedRooms() {
   return getDb().prepare(`
@@ -975,7 +1015,7 @@ export function invalidateAllSessions(accountId) {
 const ADMIN_ACCOUNT_SELECT = `
   SELECT a.id, a.auth_user_id, a.email, a.created_at, a.subscription_status, a.subscription_tier,
          a.trial_ends_at, a.stripe_customer_id, a.stripe_subscription_id, a.simulated_plan,
-         a.cancel_at_period_end, a.access_ends_at,
+         a.cancel_at_period_end, a.access_ends_at, a.subscription_started_at, a.last_login_at,
          a.session_epoch, a.sessions_invalid_after, a.deletion_status,
          a.deletion_started_at, a.deletion_error,
          (SELECT COUNT(*) FROM api_keys ak WHERE ak.account_id = a.id AND ak.revoked_at IS NULL) AS api_key_count,
@@ -1051,6 +1091,8 @@ function mapAdminAccountRow(row) {
     simulated_plan: row.simulated_plan || null,
     cancel_at_period_end: !!Number(row.cancel_at_period_end),
     access_ends_at: row.access_ends_at || null,
+    subscription_started_at: row.subscription_started_at || null,
+    last_login_at: row.last_login_at || null,
     deletion_status: row.deletion_status || 'active',
     deletion_started_at: row.deletion_started_at || null,
     deletion_error: row.deletion_error || null,
