@@ -1629,6 +1629,14 @@ body.has-dash-nav .dash-tabs[hidden] {
 .marketing-slide-caption p + p {
   margin-top: 0.55rem;
 }
+.marketing-slide-caption p.marketing-slide-actions {
+  margin: 0.85rem 0 0;
+  text-align: center;
+}
+.marketing-slide-actions .btn {
+  display: inline-block;
+  margin: 0;
+}
 @media (min-width: 900px) {
   .marketing-slide {
     flex-basis: 52%;

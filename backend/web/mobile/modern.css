@@ -164,6 +164,29 @@ body.mobile .btn.danger {
   color: #ffdce2;
 }
 
+body.mobile .match-action-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12rem;
+  line-height: 1.15;
+  white-space: normal;
+}
+
+body.mobile .match-action-label,
+body.mobile .match-action-hint {
+  display: block;
+  text-align: center;
+  line-height: 1.15;
+}
+
+body.mobile .match-action-hint {
+  font-size: 0.7em;
+  font-weight: 500;
+  opacity: 0.82;
+}
+
 body.mobile .btn.cancel {
   background: rgba(255, 107, 133, 0.08);
   border-color: rgba(255, 107, 133, 0.46);

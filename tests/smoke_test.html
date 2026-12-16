@@ -119,6 +119,12 @@
         return new Promise(function (resolve) { setTimeout(resolve, ms); });
     }
 
+    function matchActionText(btn, part) {
+        if (!btn) return '';
+        const el = btn.querySelector(part === 'hint' ? '.match-action-hint' : '.match-action-label');
+        return ((el ? el.textContent : btn.textContent) || '').trim();
+    }
+
     function scopedStorageKey(win, key) {
         const id = (win.INSTANCE_ID || '');
         return id ? (id + '_' + key) : key;
@@ -789,6 +795,26 @@
                     landingSource.indexOf('Everyone sees the same score instantly') !== -1 &&
                     landingSource.indexOf('add more tables as your events grow') !== -1 &&
                     landingSource.indexOf('help viewers find your stream when you go live') !== -1);
+                assert('Cloud Website', 'OBS dock carousel card links to the latest release',
+                    (() => {
+                        const dockSlide = landingDoc.querySelector('.marketing-slide[data-caption="OBS CueSport Scoreboard Dock"]');
+                        const download = dockSlide && dockSlide.querySelector('.marketing-slide-actions a.btn.primary');
+                        return !!download &&
+                            (download.textContent || '').trim() === 'Download OBS Dock' &&
+                            download.getAttribute('href') === 'https://github.com/iainsmacleod/CueSport-Scoreboard/releases/latest' &&
+                            download.getAttribute('target') === '_blank' &&
+                            sharedStyles.indexOf('.marketing-slide-actions') !== -1;
+                    })());
+                assert('Cloud Website', 'Mobile match buttons explain whether stats are saved',
+                    matchActionText(mobileDoc.getElementById('resetScoresBtn')) === 'Restart Match' &&
+                    matchActionText(mobileDoc.getElementById('resetScoresBtn'), 'hint') === 'Discard Match Stats' &&
+                    matchActionText(mobileDoc.getElementById('callMatchBtn')) === 'Call Match' &&
+                    matchActionText(mobileDoc.getElementById('callMatchBtn'), 'hint') === 'Save Match Stats' &&
+                    matchActionText(mobileDoc.getElementById('destroyTableBtn')) === 'Destroy Table' &&
+                    matchActionText(mobileDoc.getElementById('destroyTableBtn'), 'hint') === 'Discard Match Stats' &&
+                    mobileAppSource.indexOf("setMatchActionCopy(resetBtn, 'End Match', 'Save Match Stats')") !== -1 &&
+                    mobileAppSource.indexOf("setMatchActionCopy(resetBtn, getResetActionLabel(state), 'Discard Match Stats')") !== -1 &&
+                    mobileModernStyles.indexOf('body.mobile .match-action-hint') !== -1);
                 assert('Cloud Website', 'Pricing plans retain sign-in subscription deep link',
                     !!landingDoc.getElementById('landingPricing') &&
                     landingSource.indexOf('/dashboard?subscribe=') !== -1);
@@ -1822,6 +1848,8 @@
             const callWrapMid = cp.document.getElementById('callGameWrap');
             assert('Match History', 'Call Game button visible mid-race',
                 callWrapMid && !callWrapMid.classList.contains('noShow'));
+            assert('Match History', 'Call Match Early saves current stats',
+                matchActionText(cp.document.getElementById('callGame'), 'hint') === 'Save Match Stats');
             if (typeof cp.callGameScores === 'function') {
                 cp.callGameScores();
             } else {
@@ -4553,7 +4581,9 @@
             const resetBtn = cp.document.getElementById('resetScores');
             cp.updateScoreControlAvailability();
             assert('Snooker', 'Mid-match Restart Match label',
-                resetBtn && resetBtn.textContent.trim() === 'Restart Match', resetBtn && resetBtn.textContent);
+                resetBtn && matchActionText(resetBtn) === 'Restart Match', matchActionText(resetBtn));
+            assert('Snooker', 'Restart Match clears current stats',
+                matchActionText(resetBtn, 'hint') === 'Discard Match Stats', matchActionText(resetBtn, 'hint'));
             assert('Snooker', 'Reset button danger style',
                 resetBtn && resetBtn.classList.contains('danger-btn'));
 
@@ -4562,7 +4592,9 @@
             cp.setStorageItem('p1ScoreCtrlPanel', 18);
             cp.updateScoreControlAvailability();
             assert('Snooker', 'Frame goal met becomes End Match',
-                resetBtn.textContent.trim() === 'End Match', resetBtn.textContent);
+                matchActionText(resetBtn) === 'End Match', matchActionText(resetBtn));
+            assert('Snooker', 'End Match saves current stats',
+                matchActionText(resetBtn, 'hint') === 'Save Match Stats', matchActionText(resetBtn, 'hint'));
             assert('Snooker', 'End Match stays danger',
                 resetBtn.classList.contains('danger-btn'));
             assert('Snooker', 'Scoring locked when frame goal met',
@@ -4580,7 +4612,8 @@
             cp.setStorageItem('p1ScoreCtrlPanel', 0);
             cp.updateScoreControlAvailability();
             assert('Snooker', 'Below goal returns to Restart Match',
-                resetBtn.textContent.trim() === 'Restart Match');
+                matchActionText(resetBtn) === 'Restart Match' &&
+                matchActionText(resetBtn, 'hint') === 'Discard Match Stats');
 
             const goldCheckbox = cp.document.getElementById('snookerGoldCheckbox');
             assert('Snooker', 'Golden Ball label',
@@ -5587,7 +5620,8 @@
             }
             cp.updateScoreControlAvailability();
             assert('Snooker', 'Mid-match button is Restart Match before clear',
-                resetBtn.textContent.trim() === 'Restart Match');
+                matchActionText(resetBtn) === 'Restart Match' &&
+                matchActionText(resetBtn, 'hint') === 'Discard Match Stats');
             cp.resetScores();
             await sleep(50);
             const resetModal = cp.document.getElementById('resetScoresModal');
@@ -5635,8 +5669,9 @@
             cp.updateScoreControlAvailability();
             const resetAfter = cp.document.getElementById('resetScores');
             assert('Snooker', 'Non-snooker mid-race is Restart Match',
-                resetAfter && resetAfter.textContent.trim() === 'Restart Match',
-                resetAfter && resetAfter.textContent);
+                resetAfter && matchActionText(resetAfter) === 'Restart Match' &&
+                matchActionText(resetAfter, 'hint') === 'Discard Match Stats',
+                resetAfter && matchActionText(resetAfter));
             assert('Snooker', 'Non-snooker Restart Match is danger',
                 resetAfter && resetAfter.classList.contains('danger-btn'));
 
@@ -5644,7 +5679,9 @@
             cp.setStorageItem('p1ScoreCtrlPanel', 5);
             cp.updateScoreControlAvailability();
             assert('Snooker', 'Race complete becomes End Match',
-                resetAfter.textContent.trim() === 'End Match', resetAfter.textContent);
+                matchActionText(resetAfter) === 'End Match' &&
+                matchActionText(resetAfter, 'hint') === 'Save Match Stats',
+                matchActionText(resetAfter));
             assert('Snooker', 'Race complete End Match is danger',
                 resetAfter.classList.contains('danger-btn'));
             assert('Snooker', 'Pool balls disabled when race complete',

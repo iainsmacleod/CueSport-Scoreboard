@@ -277,6 +277,26 @@ input[type="number"]::-webkit-outer-spin-button {
 	border-radius: 0px 0px 10px 0px;
 }
 
+.match-action-btn {
+	flex-direction: column;
+	gap: 1px;
+	padding: 3px 6px;
+	line-height: 1.15;
+}
+
+.match-action-label,
+.match-action-hint {
+	display: block;
+	text-align: center;
+	line-height: 1.15;
+}
+
+.match-action-hint {
+	font-size: 0.7em;
+	font-weight: 400;
+	opacity: 0.82;
+}
+
 .noShow {
 	visibility: hidden;
 	display: none !important;

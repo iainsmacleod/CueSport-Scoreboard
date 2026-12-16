@@ -372,12 +372,14 @@ for more information about Salotto please visit https://salotto.app
                 </div>
             </div>
             <div class="column button-row" id="scoreEditing">
-                <div class="hover obs28 button danger-btn" id="resetScores" onclick="resetScores()">
-                    Restart Match
+                <div class="hover obs28 button danger-btn match-action-btn" id="resetScores" onclick="resetScores()">
+                    <span class="match-action-label">Restart Match</span>
+                    <span class="match-action-hint">Discard Match Stats</span>
                 </div>
                 <div class="tooltip noShow" id="callGameWrap">
-                    <div class="hover obs28 button danger-btn" id="callGame" onclick="callGameScores()">
-                        Call Match Early
+                    <div class="hover obs28 button danger-btn match-action-btn" id="callGame" onclick="callGameScores()">
+                        <span class="match-action-label">Call Match Early</span>
+                        <span class="match-action-hint">Save Match Stats</span>
                     </div>
                     <span class="tooltiptext">End this match early and keep completed racks/frames in match history. Use when the race will not be finished.</span>
                 </div>

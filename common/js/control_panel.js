@@ -2882,7 +2882,17 @@ function updateResetScoreButton() {
     if (!resetBtn) {
         return;
     }
-    resetBtn.textContent = isRaceComplete() ? "End Match" : getResetScoreActionLabel();
+    const endMatch = isRaceComplete();
+    const label = endMatch ? "End Match" : getResetScoreActionLabel();
+    const hint = endMatch ? "Save Match Stats" : "Discard Match Stats";
+    const labelEl = resetBtn.querySelector(".match-action-label");
+    const hintEl = resetBtn.querySelector(".match-action-hint");
+    if (labelEl && hintEl) {
+        labelEl.textContent = label;
+        hintEl.textContent = hint;
+    } else {
+        resetBtn.textContent = label;
+    }
     resetBtn.classList.add("danger-btn");
     // Danger class owns color; clear any leftover inline race-complete green.
     resetBtn.style.backgroundColor = "";

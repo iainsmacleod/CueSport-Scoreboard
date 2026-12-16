@@ -2201,6 +2201,22 @@ function isRaceCompleteFromState(state) {
   return isRaceLocked(state.p1Score, state.p2Score, getRaceTargetFromState(state));
 }
 
+function setMatchActionCopy(btn, label, hint) {
+  if (!btn) return;
+  let labelEl = btn.querySelector('.match-action-label');
+  let hintEl = btn.querySelector('.match-action-hint');
+  if (!labelEl || !hintEl) {
+    btn.replaceChildren();
+    labelEl = document.createElement('span');
+    labelEl.className = 'match-action-label';
+    hintEl = document.createElement('span');
+    hintEl.className = 'match-action-hint';
+    btn.append(labelEl, hintEl);
+  }
+  labelEl.textContent = label;
+  hintEl.textContent = hint;
+}
+
 /**
  * Match control_panel: one danger button morphs Restart Match ↔ End Match.
  * Call Match when scoreboard activity exists and the race is not complete
@@ -2223,10 +2239,10 @@ function syncMatchActionButtons(state) {
   const resetBtn = document.getElementById('resetScoresBtn');
   if (resetBtn) {
     if (locked) {
-      resetBtn.textContent = 'End Match';
+      setMatchActionCopy(resetBtn, 'End Match', 'Save Match Stats');
       resetBtn.dataset.cmd = 'end_match';
     } else {
-      resetBtn.textContent = getResetActionLabel(state);
+      setMatchActionCopy(resetBtn, getResetActionLabel(state), 'Discard Match Stats');
       resetBtn.dataset.cmd = 'reset_scores';
     }
     resetBtn.classList.remove('hidden');

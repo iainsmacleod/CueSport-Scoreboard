@@ -156,9 +156,18 @@
           </div>
           <div class="panel live-inline-panel" id="matchPanel">
             <div class="row equal">
-              <button class="btn danger" id="resetScoresBtn" data-cmd="reset_scores">Restart Match</button>
-              <button class="btn danger hidden" id="destroyTableBtn" data-cmd="destroy_table">Destroy Table</button>
-              <button class="btn danger hidden" id="callMatchBtn" data-cmd="call_match_early">Call Match</button>
+              <button class="btn danger match-action-btn" id="resetScoresBtn" data-cmd="reset_scores">
+                <span class="match-action-label">Restart Match</span>
+                <span class="match-action-hint">Discard Match Stats</span>
+              </button>
+              <button class="btn danger hidden match-action-btn" id="destroyTableBtn" data-cmd="destroy_table">
+                <span class="match-action-label">Destroy Table</span>
+                <span class="match-action-hint">Discard Match Stats</span>
+              </button>
+              <button class="btn danger hidden match-action-btn" id="callMatchBtn" data-cmd="call_match_early">
+                <span class="match-action-label">Call Match</span>
+                <span class="match-action-hint">Save Match Stats</span>
+              </button>
             </div>
           </div>
         </div>
